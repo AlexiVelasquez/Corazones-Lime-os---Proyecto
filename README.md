@@ -11,6 +11,11 @@ npm start
 
 Abre `http://localhost:4200/`.
 
+Incluye el widget **Incluweb** en modo local de demostración, accesible desde
+el botón verde de la esquina inferior izquierda. Funciona también en la versión
+portable, sin API de Incluweb. Consulta [la integración y actualización del
+widget](docs/INCLUWEB.md).
+
 El servidor de desarrollo está configurado en `angular.json` con
 `host: 0.0.0.0` y `port: 4200`. Esto fuerza la escucha mediante IPv4 en todas
 las interfaces. Desde otra computadora o Kali se debe usar la IPv4 de Windows,
@@ -141,7 +146,23 @@ modo local para que la demostración siga funcionando.
 
 Las instrucciones detalladas están en `database/IMPORTAR_EN_WORKBENCH.md`.
 
-## OWASP ZAP desde Kali Linux en VirtualBox
+## OWASP ZAP en Windows y Kali Linux
+
+### Práctica de inicio de sesión en Windows
+
+La [guía de ZAP para Windows](docs/PRACTICA-ZAP-WINDOWS-LOGIN.md) incluye los
+pasos, el informe y las evidencias reales del transporte HTTP de la contraseña
+y del límite de intentos con Fuzzer. El bloqueo aparece en el intento total 9,
+pero una sesión nueva permite volver a intentar con la misma cuenta.
+
+En el equipo donde se preparó el laboratorio, ejecuta
+[`INICIAR_LABORATORIO_ZAP.bat`](INICIAR_LABORATORIO_ZAP.bat). Utiliza el PHP
+portable y la base de demostración existentes en `tmp/zap-lab/`, MySQL aislado
+en `127.0.0.1:13306`, frontend en 8080 y API en 8081. Configura el proxy de ZAP
+en **8090**. Conserva `tmp/zap-lab/`: está excluido de Git y el iniciador no
+descarga dependencias ni crea o importa bases de datos.
+
+### Kali Linux en VirtualBox
 
 Para exponer la aplicación únicamente durante la práctica de seguridad,
 inicia MySQL y ejecuta `INICIAR_PARA_ZAP.bat`. Con el adaptador de Kali en modo
