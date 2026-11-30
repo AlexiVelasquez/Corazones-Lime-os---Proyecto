@@ -25,11 +25,16 @@ import { LocationMapComponent } from './location-map';
 <site-header/><main>
   <section class="hero">
     <div class="hero-copy"><span class="eyebrow">♡ Campaña Sonrisas 2026</span><h1>Regala sonrisas a los niños de <em>Lima</em></h1><p>Conectamos donantes solidarios con albergues y comunidades vulnerables. Tu aporte en juguetes, víveres o tiempo transforma realidades locales con total transparencia.</p><div class="actions"><a class="btn big" routerLink="/donar">Quiero donar</a><a class="btn outline big" routerLink="/albergues">Conoce más</a></div></div>
-    <article class="goal glass"><h2>Meta de septiembre</h2><p>Únete a nuestra colecta para llevar alegría y alimentos a 500 familias.</p><div class="progress"><i></i></div><div class="between"><small>S/ 15,000 recaudados</small><small>S/ 20,000 meta</small></div><div class="mini-grid"><div><b>324</b><small>Donantes</small></div><div><b>500+</b><small>Niños</small></div></div></article>
+    <article class="goal glass"><h2>Meta de {{ currentMonth }}</h2><p>Únete a nuestra colecta para llevar alegría y alimentos a 500 familias.</p><div class="progress"><i></i></div><div class="between"><small>S/ 15,000 recaudados</small><small>S/ 20,000 meta</small></div><div class="mini-grid"><div><b>324</b><small>Donantes</small></div><div><b>500+</b><small>Niños</small></div></div></article>
   </section>
   <section class="section center"><span class="eyebrow">Impacto transparente</span><h2>Tu ayuda llega donde más se necesita</h2><p class="lead">Cada donación queda registrada desde su salida hasta la confirmación del albergue.</p><div class="stats"><div><b>42</b><span>Albergues aliados</span></div><div><b>1,248 kg</b><span>Ayuda entregada</span></div><div><b>98%</b><span>Entregas confirmadas</span></div></div></section>
   <section class="section soft"><div class="section-title"><div><span class="eyebrow">Necesidades activas</span><h2>Una ayuda concreta cambia el día</h2></div><a routerLink="/albergues">Ver directorio →</a></div><div class="cards"><article class="card"><span class="icon">⚽</span><h3>Juguetes deportivos</h3><p>El Hogar de la Esperanza necesita pelotas para su campaña infantil.</p><a class="text-link" routerLink="/donar">Apoyar necesidad →</a></article><article class="card"><span class="icon">🥫</span><h3>Alimentos básicos</h3><p>Arroz, aceite y menestras para el comedor semanal de Renacer.</p><a class="text-link" routerLink="/donar">Quiero ayudar →</a></article><article class="card"><span class="icon">🧸</span><h3>Campaña de juguetes</h3><p>Recibimos juguetes nuevos y como nuevos para niños de Lima.</p><a class="text-link" routerLink="/donar">Donar juguetes →</a></article></div></section>
-</main><site-footer/>` }) export class HomePage extends PageBase {}
+</main><site-footer/>` }) export class HomePage extends PageBase {
+  readonly currentMonth = new Intl.DateTimeFormat('es-PE', {
+    month: 'long',
+    timeZone: 'America/Lima',
+  }).format(new Date());
+}
 
 @Component({ standalone: true, imports: [SiteHeader, SiteFooter, FormsModule, LocationMapComponent], template: `
 <site-header/><main class="section"><div class="page-head"><span class="eyebrow">Directorio verificado</span><h1>Albergues de Lima</h1><p>Conoce sus historias y descubre qué necesitan antes de decidir a quién apoyar.</p></div>
