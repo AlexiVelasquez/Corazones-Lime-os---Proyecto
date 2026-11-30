@@ -61,6 +61,24 @@ test_case('BE-030', 'separa intentos provenientes de distintas IP', fn() =>
     backend_login_bucket('usuario@calidad.pe', '127.0.0.1') !==
     backend_login_bucket('usuario@calidad.pe', '127.0.0.2')
 );
+test_case('BE-031', 'usa la IP del proxy confiable para un bucket estable', fn() =>
+    backend_client_address([
+        'REMOTE_ADDR' => '10.0.0.15',
+        'HTTP_X_FORWARDED_FOR' => '203.0.113.25, 10.0.0.15',
+    ], true) === '203.0.113.25'
+);
+test_case('BE-032', 'ignora forwarded for cuando el proxy no es confiable', fn() =>
+    backend_client_address([
+        'REMOTE_ADDR' => '192.0.2.44',
+        'HTTP_X_FORWARDED_FOR' => '203.0.113.25',
+    ]) === '192.0.2.44'
+);
+test_case('BE-033', 'descarta una IP reenviada inválida', fn() =>
+    backend_client_address([
+        'REMOTE_ADDR' => '192.0.2.44',
+        'HTTP_X_FORWARDED_FOR' => 'valor-invalido',
+    ], true) === '192.0.2.44'
+);
 
 echo PHP_EOL . "Resumen: {$passed} aprobadas, {$failed} fallidas, " . ($passed + $failed) . ' ejecutadas.' . PHP_EOL;
 exit($failed === 0 ? 0 : 1);

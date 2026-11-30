@@ -143,7 +143,13 @@ function clear_rate_limit(string $bucket): void
 
 function login_rate_limit_bucket(string $email): string
 {
-    $address = (string) ($_SERVER['REMOTE_ADDR'] ?? 'unknown');
+    // Railway termina TLS antes de PHP, por lo que REMOTE_ADDR identifica a un
+    // proxy interno que puede variar entre solicitudes. Cuando el proxy HTTPS
+    // está expresamente habilitado, usamos la primera IP validada de
+    // X-Forwarded-For; localmente seguimos usando REMOTE_ADDR.
+    $trustForwardedFor = getenv('TRUST_PROXY_HTTPS') === '1'
+        && backend_is_https($_SERVER, true);
+    $address = backend_client_address($_SERVER, $trustForwardedFor);
     return backend_login_bucket($email, $address);
 }
 

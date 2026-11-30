@@ -60,6 +60,27 @@ function backend_login_bucket(string $email, string $address): string
     return hash('sha256', strtolower(trim($email)) . '|' . trim($address));
 }
 
+/**
+ * Obtiene una dirección estable para límites de acceso.
+ *
+ * X-Forwarded-For solo se acepta cuando la aplicación confirmó que está detrás
+ * de un proxy confiable. Esto evita que un cliente pueda cambiar el bucket
+ * enviando ese encabezado por su cuenta.
+ */
+function backend_client_address(array $server, bool $trustForwardedFor = false): string
+{
+    if ($trustForwardedFor) {
+        $forwarded = explode(',', (string) ($server['HTTP_X_FORWARDED_FOR'] ?? ''));
+        $candidate = trim($forwarded[0] ?? '');
+        if (filter_var($candidate, FILTER_VALIDATE_IP) !== false) {
+            return $candidate;
+        }
+    }
+
+    $remote = trim((string) ($server['REMOTE_ADDR'] ?? ''));
+    return filter_var($remote, FILTER_VALIDATE_IP) !== false ? $remote : 'unknown';
+}
+
 /** Reconoce HTTPS directo o el encabezado de un proxy expresamente confiado. */
 function backend_is_https(array $server, bool $trustForwardedProto = false): bool
 {
