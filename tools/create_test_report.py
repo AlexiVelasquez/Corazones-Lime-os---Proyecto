@@ -491,8 +491,8 @@ def main() -> None:
     rules_png = ASSET_DIR / "captura_reglas_negocio.png"
     terminal_image(output, terminal_png)
     terminal_image(coverage_output, coverage_png, "Terminal  npm run test:unit -- --coverage")
-    test_outline_image(ROOT / "src/app/business-rules.spec.ts", tests_png)
-    code_image(ROOT / "src/app/business-rules.ts", rules_png, 1, 36, "business-rules.ts  Reglas del negocio")
+    test_outline_image(ROOT / "frontend/src/app/business-rules.spec.ts", tests_png)
+    code_image(ROOT / "frontend/src/app/business-rules.ts", rules_png, 1, 36, "business-rules.ts  Reglas del negocio")
     build_document(output, terminal_png, coverage_png, tests_png, rules_png)
     print(OUT_FILE)
 

@@ -4,6 +4,8 @@
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
+    "start:frontend": "ng serve",
+    "start:backend": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File backend/iniciar-api.ps1",
     "start:ipv4": "ng serve --configuration development",
     "build": "ng build",
     "build:incluweb": "node tools/build-incluweb.mjs",
@@ -11,7 +13,8 @@
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "test:unit": "ng test",
-    "test:watch": "ng test --watch"
+    "test:watch": "ng test --watch",
+    "test:backend": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File backend/ejecutar-pruebas.ps1"
   },
   "private": true,
   "engines": {

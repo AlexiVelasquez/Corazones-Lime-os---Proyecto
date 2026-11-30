@@ -1,6 +1,15 @@
 # Corazones Limeños — Proyecto Calidad
 
-Aplicación Angular que convierte las pantallas de referencia de Stitch en una experiencia funcional para donantes, albergues y administradores.
+Aplicación web para donantes, albergues y administradores. El código está
+separado en `frontend` para Angular y `backend` para la API PHP conectada a
+MySQL.
+
+## Estructura del proyecto
+
+- `frontend`: interfaz Angular, rutas, formularios, paneles y conexión HTTP.
+- `backend`: API PHP, sesiones, autorización, reglas del servidor y pruebas.
+- `database`: esquema, datos de demostración y migraciones MySQL.
+- `tools`: scripts compartidos para iniciar, probar y construir el sistema.
 
 ## Ejecutar con HTTPS
 
@@ -13,6 +22,12 @@ Si algo falla, la ventana muestra el error y permanece abierta. Los registros de
 La web y la API usan el mismo origen HTTPS; la API está en /api.php. PHP escucha únicamente en loopback, puerto 18081, detrás del servidor HTTPS. El proxy identifica sus peticiones con un secreto aleatorio por ejecución; un encabezado enviado por el cliente no basta para saltarse HTTPS.
 
 El certificado y la clave privada quedan en tmp/https, excluido de Git. La clave está en un PFX cifrado y su contraseña se guarda protegida por Windows DPAPI para el usuario actual. El certificado vence en un año; no se debe copiar su clave a otros equipos. Para retirar la confianza, elimina de Certificados del usuario actual > Entidades de certificación raíz de confianza el certificado con la huella que muestra CONFIGURAR_HTTPS.bat.
+
+## Despliegue en Railway
+
+El repositorio incluye un contenedor de producción que compila Angular, sirve la
+API PHP bajo `/api.php` y se conecta a MySQL mediante la red privada de Railway.
+Las instrucciones completas están en [`DEPLOY_RAILWAY.md`](DEPLOY_RAILWAY.md).
 
 Los iniciadores anteriores también conducen al acceso HTTPS. Las cuentas requieren el backend: ya no existe inicio de sesión ni registro local si MySQL está desconectado. El iniciador usa XAMPP/PHP de PATH, o el PHP y MySQL de demostración preparados en tmp/zap-lab. No descarga ni importa bases de datos. Los mapas requieren internet.
 
@@ -80,8 +95,6 @@ Los albergues nuevos quedan en estado **Pendiente** y pueden acceder a su panel,
 pero no publicar necesidades hasta que un administrador los apruebe.
 
 Cada panel y cada operación de la API valida la sesión y el rol del usuario.
-La matriz completa de permisos y el flujo de aprobación se encuentran en
-[`docs/ROLES-Y-REGISTRO.md`](docs/ROLES-Y-REGISTRO.md).
 
 ## Funcionalidad incluida
 
@@ -110,15 +123,7 @@ Las preferencias y borradores pueden guardarse localmente. Las contraseñas y la
 npm run test:unit
 ```
 
-Las reglas del negocio y sus casos están en `src/app/business-rules.ts` y `src/app/business-rules.spec.ts`. La documentación IEEE 829 se encuentra en `docs/pruebas-unitarias-ieee829.md`.
-
-La revisión para la evaluación T2 incluye 61 pruebas automatizadas, pruebas de
-guards, login y CSRF, más una matriz de pruebas funcionales. Las evidencias se
-encuentran en [`docs/VALIDACION-RUBRICA-T2.md`](docs/VALIDACION-RUBRICA-T2.md),
-[`docs/PRUEBAS-SISTEMA-T2.md`](docs/PRUEBAS-SISTEMA-T2.md) y
-[`docs/DIAGRAMAS-SISTEMA-T2.md`](docs/DIAGRAMAS-SISTEMA-T2.md). La ficha de
-coevaluación está lista para completar en
-[`docs/COEVALUACION.md`](docs/COEVALUACION.md).
+Las reglas del negocio y sus casos están en `frontend/src/app/business-rules.ts` y `frontend/src/app/business-rules.spec.ts`.
 
 ## MySQL y MySQL Workbench
 
@@ -166,6 +171,3 @@ mejora, ejecuta una vez `database/migrations/003_google_maps_locations.sql`.
 Si la base ya estaba importada antes del cambio de claves de demostración,
 ejecuta una vez `database/migrations/004_test_accounts_password.sql` para que
 las cinco cuentas de prueba utilicen `12345678`.
-
-La matriz completa y las instrucciones de prueba están en
-[`docs/SEGURIDAD-Y-ROLES.md`](docs/SEGURIDAD-Y-ROLES.md).

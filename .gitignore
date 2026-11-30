@@ -37,7 +37,13 @@ yarn-error.log
 /libpeerconnection.log
 testem.log
 /typings
+/.chart-data-*/
+/.pptx-build-*/
+/.docx-*-qa*/
 backend/config.local.php
+.env
+.env.local
+.env.production
 __screenshots__/
 
 # System files

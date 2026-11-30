@@ -24,6 +24,8 @@ DROP TABLE IF EXISTS campana_albergues;
 DROP TABLE IF EXISTS campanas;
 DROP TABLE IF EXISTS categorias_articulo;
 DROP TABLE IF EXISTS albergues;
+DROP TABLE IF EXISTS intentos_login;
+DROP TABLE IF EXISTS sesiones_php;
 DROP TABLE IF EXISTS usuarios;
 DROP TABLE IF EXISTS distritos;
 DROP TABLE IF EXISTS roles;
@@ -68,6 +70,23 @@ CREATE TABLE usuarios (
     ON UPDATE CASCADE ON DELETE SET NULL,
   INDEX idx_usuario_rol (rol_id),
   INDEX idx_usuario_distrito (distrito_id)
+) ENGINE=InnoDB;
+
+-- Sesiones autenticadas persistentes para despliegues con contenedores.
+CREATE TABLE sesiones_php (
+  id VARCHAR(128) PRIMARY KEY,
+  datos MEDIUMBLOB NOT NULL,
+  expira_en DATETIME NOT NULL,
+  actualizado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX idx_sesion_expira (expira_en)
+) ENGINE=InnoDB;
+
+-- Fallos de inicio de sesión persistentes; evita evadir el límite borrando cookies.
+CREATE TABLE intentos_login (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  bucket CHAR(64) NOT NULL,
+  intento_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_intento_bucket_fecha (bucket, intento_en)
 ) ENGINE=InnoDB;
 
 -- 4. Directorio y proceso de aprobación de albergues.

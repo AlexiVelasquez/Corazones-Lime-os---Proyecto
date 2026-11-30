@@ -8,7 +8,7 @@
     ]
   },
   "include": [
-    "src/**/*.d.ts",
-    "src/**/*.spec.ts"
+    "frontend/src/**/*.d.ts",
+    "frontend/src/**/*.spec.ts"
   ]
 }

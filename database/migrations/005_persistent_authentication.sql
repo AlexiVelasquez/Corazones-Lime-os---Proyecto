@@ -1,0 +1,14 @@
+CREATE TABLE IF NOT EXISTS sesiones_php (
+  id VARCHAR(128) PRIMARY KEY,
+  datos MEDIUMBLOB NOT NULL,
+  expira_en DATETIME NOT NULL,
+  actualizado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX idx_sesion_expira (expira_en)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS intentos_login (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  bucket CHAR(64) NOT NULL,
+  intento_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_intento_bucket_fecha (bucket, intento_en)
+) ENGINE=InnoDB;

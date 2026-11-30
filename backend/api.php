@@ -2,14 +2,18 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/domain_rules.php';
+require_once __DIR__ . '/database_session_handler.php';
+require_once __DIR__ . '/persistent_login_attempt_store.php';
 
-$directHttps = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+$directHttps = backend_is_https($_SERVER);
 $proxyToken = getenv('CORAZONES_PROXY_TOKEN') ?: '';
 $trustedProxy = in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true)
     && $proxyToken !== ''
     && hash_equals($proxyToken, $_SERVER['HTTP_X_CORAZONES_PROXY'] ?? '')
     && ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
-if (!$directHttps && !$trustedProxy) {
+$trustedCloudProxy = getenv('TRUST_PROXY_HTTPS') === '1' && backend_is_https($_SERVER, true);
+if (!$directHttps && !$trustedProxy && !$trustedCloudProxy) {
     http_response_code(403);
     header('Content-Type: application/json; charset=utf-8');
     header('Cache-Control: no-store');
@@ -25,10 +29,25 @@ session_set_cookie_params([
     'httponly' => true,
     'samesite' => 'Strict',
 ]);
-session_start();
+
+try {
+    $db = database();
+    session_set_save_handler(new DatabaseSessionHandler($db, 1800), true);
+    if (!session_start()) {
+        throw new RuntimeException('No se pudo iniciar la sesión segura.');
+    }
+} catch (Throwable) {
+    http_response_code(503);
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    echo json_encode(['error' => 'El servicio de autenticación no está disponible.']);
+    exit;
+}
 
 header('Content-Type: application/json; charset=utf-8');
-header('Cache-Control: no-store, max-age=0');
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+header('Pragma: no-cache');
+header('Expires: 0');
 header('Content-Security-Policy: default-src \'none\'; frame-ancestors \'none\'');
 header('X-Content-Type-Options: nosniff');
 header('X-Frame-Options: DENY');
@@ -108,11 +127,8 @@ function require_csrf(): void
 function rate_limit(string $bucket, int $maximum, int $windowSeconds, string $message = 'Demasiados intentos. Espera unos minutos antes de volver a intentar.', string $code = 'RATE_LIMITED'): void
 {
     $now = time();
-    $attempts = array_values(array_filter(
-        $_SESSION['rate_limits'][$bucket] ?? [],
-        static fn(mixed $timestamp): bool => is_int($timestamp) && $timestamp > $now - $windowSeconds
-    ));
-    if (count($attempts) >= $maximum) {
+    $attempts = backend_active_attempts($_SESSION['rate_limits'][$bucket] ?? [], $now, $windowSeconds);
+    if (backend_rate_limit_reached($attempts, $maximum)) {
         header('Retry-After: ' . $windowSeconds);
         respond(['error' => $message, 'code' => $code], 429);
     }
@@ -123,6 +139,43 @@ function rate_limit(string $bucket, int $maximum, int $windowSeconds, string $me
 function clear_rate_limit(string $bucket): void
 {
     unset($_SESSION['rate_limits'][$bucket]);
+}
+
+function login_rate_limit_bucket(string $email): string
+{
+    $address = (string) ($_SERVER['REMOTE_ADDR'] ?? 'unknown');
+    return backend_login_bucket($email, $address);
+}
+
+function respond_login_limit(int $windowSeconds): never
+{
+    header('Retry-After: ' . $windowSeconds);
+    respond([
+        'error' => 'Superaste el límite de 3 intentos. Si no tienes credenciales válidas, registra una cuenta.',
+        'code' => 'LOGIN_LIMIT_REACHED',
+    ], 429);
+}
+
+function assert_login_rate_limit(PDO $db, string $bucket, int $maximum = 3, int $windowSeconds = 600): void
+{
+    $store = new PersistentLoginAttemptStore($db);
+    $store->prune($bucket, $windowSeconds);
+    if ($store->failureCount($bucket) >= $maximum) {
+        respond_login_limit($windowSeconds);
+    }
+}
+
+function record_login_failure(PDO $db, string $bucket, int $maximum = 3, int $windowSeconds = 600): void
+{
+    $store = new PersistentLoginAttemptStore($db);
+    if ($store->recordFailure($bucket, $windowSeconds) >= $maximum) {
+        respond_login_limit($windowSeconds);
+    }
+}
+
+function clear_login_failures(PDO $db, string $bucket): void
+{
+    (new PersistentLoginAttemptStore($db))->clear($bucket);
 }
 
 function text_value(mixed $value, string $label, int $minimum, int $maximum): string
@@ -346,7 +399,6 @@ function bootstrap(PDO $db): array
 }
 
 try {
-    $db = database();
     $action = $_GET['action'] ?? 'health';
     $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
     $getActions = ['health', 'bootstrap'];
@@ -373,10 +425,12 @@ try {
     require_csrf();
 
     if ($action === 'login') {
-        rate_limit('login', 3, 600, 'Superaste el límite de 3 intentos. Si no tienes credenciales válidas, registra una cuenta.', 'LOGIN_LIMIT_REACHED');
         require_fields($data, ['email', 'password']);
         $email = strtolower(trim((string) $data['email']));
-        if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 160 || strlen((string) $data['password']) > 128) {
+        $loginBucket = login_rate_limit_bucket($email);
+        assert_login_rate_limit($db, $loginBucket);
+        if (!backend_valid_email($email) || strlen((string) $data['password']) > 128) {
+            record_login_failure($db, $loginBucket);
             respond(['error' => 'Correo o contraseña incorrectos.'], 401);
         }
         $statement = $db->prepare(
@@ -391,6 +445,7 @@ try {
         $statement->execute(['correo' => $email]);
         $account = $statement->fetch();
         if (!$account || !password_is_valid((string) $data['password'], (string) $account['clave_hash'])) {
+            record_login_failure($db, $loginBucket);
             respond(['error' => 'Correo o contraseña incorrectos.'], 401);
         }
         if (supports_modern_passwords($db) && !str_starts_with((string) $account['clave_hash'], '$')) {
@@ -402,7 +457,7 @@ try {
         $_SESSION['last_activity'] = time();
         $_SESSION['last_rotation'] = time();
         $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
-        clear_rate_limit('login');
+        clear_login_failures($db, $loginBucket);
         $lastAccess = $db->prepare('UPDATE usuarios SET ultimo_acceso = NOW() WHERE id = :id');
         $lastAccess->execute(['id' => $account['id']]);
         respond(['account' => account_row($account), 'csrfToken' => csrf_token()]);
@@ -423,7 +478,7 @@ try {
         if (current_user($db)) respond(['error' => 'Cierra la sesión actual antes de crear otra cuenta.'], 409);
         require_fields($data, ['role', 'name', 'surname', 'email', 'phone', 'district', 'password', 'repeatPassword']);
         $role = (string) $data['role'];
-        if (!in_array($role, ['donante', 'albergue'], true)) {
+        if (!backend_valid_public_role($role)) {
             respond(['error' => 'Solo se pueden registrar cuentas de donante o albergue.'], 422);
         }
         $name = trim((string) $data['name']);
@@ -432,9 +487,9 @@ try {
         $phone = trim((string) $data['phone']);
         $password = (string) $data['password'];
         if (mb_strlen($name) < 2 || mb_strlen($name) > 100 || mb_strlen($surname) < 2 || mb_strlen($surname) > 100) respond(['error' => 'Ingresa nombres y apellidos válidos.'], 422);
-        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) respond(['error' => 'Ingresa un correo electrónico válido.'], 422);
-        if (!preg_match('/^\+?[\d\s]{9,15}$/', $phone)) respond(['error' => 'Ingresa un teléfono válido.'], 422);
-        if (strlen($password) < 8 || !preg_match('/[a-z]/', $password) || !preg_match('/[A-Z]/', $password) || !preg_match('/\d/', $password)) {
+        if (!backend_valid_email($email)) respond(['error' => 'Ingresa un correo electrónico válido.'], 422);
+        if (!backend_valid_phone($phone)) respond(['error' => 'Ingresa un teléfono válido.'], 422);
+        if (!backend_valid_password($password)) {
             respond(['error' => 'La contraseña debe tener 8 caracteres, mayúscula, minúscula y número.'], 422);
         }
         if ($password !== (string) $data['repeatPassword']) respond(['error' => 'Las contraseñas no coinciden.'], 422);
@@ -514,9 +569,9 @@ try {
         $phone = trim((string) $data['phone']);
         $password = (string) $data['password'];
         if (mb_strlen($name) < 2 || mb_strlen($name) > 100 || mb_strlen($surname) < 2 || mb_strlen($surname) > 100) respond(['error' => 'Ingresa nombres y apellidos válidos.'], 422);
-        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) respond(['error' => 'Ingresa un correo electrónico válido.'], 422);
-        if (!preg_match('/^\+?[\d\s]{9,15}$/', $phone)) respond(['error' => 'Ingresa un teléfono válido.'], 422);
-        if (strlen($password) < 8 || !preg_match('/[a-z]/', $password) || !preg_match('/[A-Z]/', $password) || !preg_match('/\d/', $password)) {
+        if (!backend_valid_email($email)) respond(['error' => 'Ingresa un correo electrónico válido.'], 422);
+        if (!backend_valid_phone($phone)) respond(['error' => 'Ingresa un teléfono válido.'], 422);
+        if (!backend_valid_password($password)) {
             respond(['error' => 'La contraseña debe tener 8 caracteres, mayúscula, minúscula y número.'], 422);
         }
         if ($password !== (string) $data['repeatPassword']) respond(['error' => 'Las contraseñas no coinciden.'], 422);
@@ -555,8 +610,8 @@ try {
         if ($data['donor'] !== $actor['id']) respond(['error' => 'No puedes registrar donaciones para otra cuenta.'], 403);
         $quantity = filter_var($data['quantity'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 1000]]);
         $description = text_value($data['description'], 'La descripción', 5, 300);
-        if ($quantity === false) respond(['error' => 'Revisa la descripción y cantidad de la donación.'], 422);
-        if (!in_array($data['method'], ['dropoff', 'pickup'], true)) respond(['error' => 'Método de entrega no permitido.'], 422);
+        if ($quantity === false || !backend_valid_donation_quantity($data['quantity'])) respond(['error' => 'Revisa la descripción y cantidad de la donación.'], 422);
+        if (!backend_valid_delivery_method((string) $data['method'])) respond(['error' => 'Método de entrega no permitido.'], 422);
         if (!in_array($data['condition'] ?? 'nuevo', ['nuevo', 'como nuevo', 'usado'], true)) respond(['error' => 'Estado de artículos no permitido.'], 422);
         $date = DateTimeImmutable::createFromFormat('!Y-m-d', (string) $data['date']);
         if (!$date || $date->format('Y-m-d') !== $data['date']) respond(['error' => 'La fecha programada no es válida.'], 422);
@@ -639,8 +694,13 @@ try {
         $lookup->execute(['id' => $data['id']]);
         $donation = $lookup->fetch();
         if (!$donation) respond(['error' => 'La donación no existe.'], 404);
-        $allowed = ($actor['rol'] === 'admin' && $donation['estado'] === 'Pendiente' && $data['status'] === 'En tránsito')
-            || ($actor['rol'] === 'albergue' && $donation['albergue_id'] === $actor['id'] && $donation['estado'] === 'En tránsito' && $data['status'] === 'Entregado');
+        $allowed = backend_can_transition_donation(
+            (string) $actor['rol'],
+            (string) $actor['id'],
+            (string) $donation['albergue_id'],
+            (string) $donation['estado'],
+            (string) $data['status']
+        );
         if (!$allowed) respond(['error' => 'La transición solicitada no está permitida para tu rol.'], 403);
         $db->beginTransaction();
         $statement = $db->prepare('UPDATE donaciones SET estado = :estado WHERE id = :id');

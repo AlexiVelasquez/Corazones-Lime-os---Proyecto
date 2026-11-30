@@ -55,8 +55,8 @@ import { Store } from './store';
 
           <div class="form-section"><b>Seguridad</b><span>Usa al menos 8 caracteres, mayúscula, minúscula y número.</span></div>
           <div class="form-grid">
-            <label>Contraseña<div class="password-wrap"><input [(ngModel)]="form.password" name="password" [type]="showPassword ? 'text' : 'password'" autocomplete="new-password" required><button type="button" class="eye" (click)="showPassword=!showPassword">{{showPassword ? '◉' : '◎'}}</button></div></label>
-            <label>Repetir contraseña<input [(ngModel)]="form.repeatPassword" name="repeatPassword" [type]="showPassword ? 'text' : 'password'" autocomplete="new-password" required></label>
+            <label>Contraseña<div class="password-wrap"><input [(ngModel)]="form.password" name="password" [type]="showPassword ? 'text' : 'password'" autocomplete="new-password" required><button type="button" class="eye" (click)="showPassword=!showPassword" [attr.aria-label]="showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'" [title]="showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'">{{showPassword ? '◉' : '◎'}}</button></div></label>
+            <label>Repetir contraseña<div class="password-wrap"><input [(ngModel)]="form.repeatPassword" name="repeatPassword" [type]="showRepeatPassword ? 'text' : 'password'" autocomplete="new-password" required><button type="button" class="eye" (click)="showRepeatPassword=!showRepeatPassword" [attr.aria-label]="showRepeatPassword ? 'Ocultar confirmación de contraseña' : 'Mostrar confirmación de contraseña'" [title]="showRepeatPassword ? 'Ocultar confirmación de contraseña' : 'Mostrar confirmación de contraseña'">{{showRepeatPassword ? '◉' : '◎'}}</button></div></label>
           </div>
           <label class="terms"><input [(ngModel)]="form.acceptTerms" name="acceptTerms" type="checkbox"> <span>Acepto los términos de uso y la política de privacidad.</span></label>
           @if(error){<p class="form-error">{{error}}</p>}
@@ -71,6 +71,7 @@ export class RegisterPage {
   private readonly router = inject(Router);
   readonly districts = ['Miraflores', 'San Isidro', 'Comas', 'San Juan de Lurigancho', 'Villa El Salvador', 'Los Olivos', 'San Martín de Porres', 'Santiago de Surco', 'Lima Cercado', 'La Molina'];
   showPassword = false;
+  showRepeatPassword = false;
   loading = false;
   error = '';
   form: RegistrationData = {

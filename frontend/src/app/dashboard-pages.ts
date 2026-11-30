@@ -88,8 +88,8 @@ export class DashboardSheltersPage extends PageBase {
             <label class="wide-label">Correo electrónico<input [(ngModel)]="form.email" name="adminEmail" type="email" maxlength="160" autocomplete="email" required></label>
             <label>Teléfono<input [(ngModel)]="form.phone" name="adminPhone" inputmode="tel" maxlength="15" autocomplete="tel" required></label>
             <label>Distrito<select [(ngModel)]="form.district" name="adminDistrict" required><option value="">Selecciona un distrito</option><option>Miraflores</option><option>San Isidro</option><option>Comas</option><option>San Juan de Lurigancho</option><option>Villa El Salvador</option><option>Los Olivos</option><option>San Martín de Porres</option><option>Santiago de Surco</option><option>Lima Cercado</option><option>La Molina</option></select></label>
-            <label>Contraseña<div class="password-wrap"><input [(ngModel)]="form.password" name="adminPassword" [type]="showPassword?'text':'password'" autocomplete="new-password" required><button class="eye" type="button" (click)="showPassword=!showPassword" [attr.aria-label]="showPassword?'Ocultar contraseñas':'Ver contraseñas'">{{showPassword?'◉':'◎'}}</button></div></label>
-            <label>Repetir contraseña<input [(ngModel)]="form.repeatPassword" name="adminRepeatPassword" [type]="showPassword?'text':'password'" autocomplete="new-password" required></label>
+            <label>Contraseña<div class="password-wrap"><input [(ngModel)]="form.password" name="adminPassword" [type]="showPassword?'text':'password'" autocomplete="new-password" required><button class="eye" type="button" (click)="showPassword=!showPassword" [attr.aria-label]="showPassword?'Ocultar contraseña':'Mostrar contraseña'">{{showPassword?'◉':'◎'}}</button></div></label>
+            <label>Repetir contraseña<div class="password-wrap"><input [(ngModel)]="form.repeatPassword" name="adminRepeatPassword" [type]="showRepeatPassword?'text':'password'" autocomplete="new-password" required><button class="eye" type="button" (click)="showRepeatPassword=!showRepeatPassword" [attr.aria-label]="showRepeatPassword?'Ocultar confirmación de contraseña':'Mostrar confirmación de contraseña'">{{showRepeatPassword?'◉':'◎'}}</button></div></label>
             @if(adminError){<p class="form-error wide-label" role="alert">{{adminError}}</p>}
             <div class="wide-label admin-form-actions"><small>Debe contener al menos 8 caracteres, mayúscula, minúscula y número.</small><button class="btn" type="submit" [disabled]="saving">{{saving?'Creando…':'Crear administrador'}}</button></div>
           </form>
@@ -101,6 +101,8 @@ export class DashboardSheltersPage extends PageBase {
 })
 export class AdminUsersPage extends PageBase {
   form: AdminAccountData = { name: '', surname: '', email: '', phone: '', district: '', password: '', repeatPassword: '' };
+  override showPassword = false;
+  showRepeatPassword = false;
   adminError = '';
   saving = false;
   constructor(){super();if(this.s.user?.role!=='admin')this.go('/ingresar');}

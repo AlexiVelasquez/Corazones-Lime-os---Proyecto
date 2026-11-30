@@ -28,7 +28,7 @@ await build({
     },
   },
   build: {
-    outDir: join(projectRoot, 'public', 'vendor', 'incluweb'),
+    outDir: join(projectRoot, 'frontend', 'public', 'vendor', 'incluweb'),
     emptyOutDir: false,
     target: 'es2020',
     lib: {
