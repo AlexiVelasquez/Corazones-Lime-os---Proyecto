@@ -48,7 +48,7 @@ header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 header('Pragma: no-cache');
 header('Expires: 0');
-header('Content-Security-Policy: default-src \'none\'; frame-ancestors \'none\'');
+header('Content-Security-Policy: default-src \'none\'; base-uri \'none\'; form-action \'none\'; frame-ancestors \'none\'');
 header('X-Content-Type-Options: nosniff');
 header('X-Frame-Options: DENY');
 header('Referrer-Policy: no-referrer');
