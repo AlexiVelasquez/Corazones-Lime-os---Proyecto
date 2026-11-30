@@ -1,4 +1,4 @@
-import { Directive, inject } from '@angular/core';
+import { computed, Directive, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { Store, blankDraft } from './store';
 import { AccessRules, DonationRules, DonationStatusRules, ProfileRules } from './business-rules';
@@ -14,10 +14,12 @@ export class PageBase {
   profile = { ...this.s.user, notifications: [...(this.s.user?.notifications ?? [true, true, false])] };
   currentPassword = ''; newPassword = ''; repeatPassword = '';
   email = ''; password = '';
-  loginLoading = false;
-  loginFailures = 0;
-  loginLocked = false;
-  loginError = '';
+  readonly loginAttemptLimit = 3;
+  readonly loginLoading = signal(false);
+  readonly loginFailures = signal(0);
+  readonly loginRemaining = computed(() => this.loginAttemptLimit - this.loginFailures());
+  readonly loginLocked = computed(() => this.loginRemaining() === 0);
+  readonly loginError = signal('');
   showPassword = false;
   filterStatus = 'Todos';
   get filteredDonations() { return this.s.donations.filter(d => this.filterStatus === 'Todos' || d.status === this.filterStatus); }
@@ -49,18 +51,14 @@ export class PageBase {
     this.s.draft = blankDraft(); this.s.save(); this.s.notify('¡Gracias! Tu donación ' + id + ' fue registrada. Puedes seguirla aquí.'); this.go(this.s.panel);
   }
   async login() {
+    if (this.loginLoading() || this.loginLocked()) return;
     this.s.message.set('');
-    this.loginError = '';
+    this.loginError.set('');
     if (!ProfileRules.isValidEmail(this.email) || !this.password) {
-      this.loginError = 'Ingresa un correo válido y tu contraseña.';
+      this.loginError.set('Ingresa un correo válido y tu contraseña.');
       return;
     }
-    if (this.loginLoading) return;
-    if (this.loginLocked) {
-      this.loginError = 'Superaste el límite de 3 intentos. Registra una cuenta para continuar.';
-      return;
-    }
-    this.loginLoading = true;
+    this.loginLoading.set(true);
     let authenticated = false;
     let loginTimedOut = false;
     let timeoutId: ReturnType<typeof setTimeout> | undefined;
@@ -70,24 +68,33 @@ export class PageBase {
         new Promise<boolean>(resolve => { timeoutId = setTimeout(() => { loginTimedOut = true; resolve(false); }, 6500); }),
       ]);
     } catch {
-      this.s.notify('No se pudo completar el inicio de sesión. Inténtalo nuevamente.');
+      this.loginError.set('No se pudo completar el inicio de sesión. Inténtalo nuevamente.');
+      return;
     } finally {
       if (timeoutId) clearTimeout(timeoutId);
-      this.loginLoading = false;
+      this.loginLoading.set(false);
     }
     if (!authenticated) {
-      const serverMessage = loginTimedOut ? 'La conexión tardó demasiado. Verifica que el servidor esté iniciado.' : this.s.message();
-      const serverLocked = serverMessage.includes('límite de 3 intentos') || serverMessage.includes('registra una cuenta');
-      this.loginFailures = serverLocked ? 3 : Math.min(3, this.loginFailures + 1);
-      this.loginLocked = this.loginFailures >= 3;
-      const remaining = 3 - this.loginFailures;
-      this.loginError = this.loginLocked
-        ? 'Superaste el límite de 3 intentos. Si aún no tienes credenciales válidas, registra una cuenta.'
-        : `${serverMessage || 'Correo o contraseña incorrectos.'} Te ${remaining === 1 ? 'queda' : 'quedan'} ${remaining} intento${remaining === 1 ? '' : 's'}.`;
+      if (loginTimedOut) {
+        this.loginError.set('La conexión tardó demasiado. Verifica que el servidor esté iniciado.');
+        return;
+      }
+      const serverMessage = this.s.message();
+      if (this.s.lastLoginFailure !== 'credentials' && this.s.lastLoginFailure !== 'limit') {
+        this.loginError.set(serverMessage || 'No se pudo completar el inicio de sesión. Inténtalo nuevamente.');
+        return;
+      }
+      this.loginFailures.set(this.s.lastLoginFailure === 'limit'
+        ? this.loginAttemptLimit
+        : Math.min(this.loginAttemptLimit, this.loginFailures() + 1));
+      const remaining = this.loginRemaining();
+      this.loginError.set(this.loginLocked()
+        ? 'Alcanzaste el límite de 3 intentos incorrectos. Si aún no tienes credenciales válidas, registra una cuenta.'
+        : `${serverMessage || 'Correo o contraseña incorrectos.'} Te ${remaining === 1 ? 'queda' : 'quedan'} ${remaining} intento${remaining === 1 ? '' : 's'}.`);
       return;
     }
-    this.loginFailures = 0;
-    this.loginLocked = false;
+    this.password = '';
+    this.loginFailures.set(0);
     const dest = new URLSearchParams(location.search).get('returnUrl');
     const safeReturn = this.s.user ? AccessRules.safeReturnUrl(this.s.user.role, dest) : null;
     this.go(safeReturn ?? this.s.panel);
@@ -113,7 +120,17 @@ export class PageBase {
     if (!updated || !await this.s.persistProfile(updated)) return;
     Object.assign(this.s.user, this.profile); this.s.save(); this.s.notify('Perfil y preferencias guardados.');
   }
-  async changePassword() { if (!this.s.user) return; const result = ProfileRules.validatePasswordChange(this.currentPassword, this.s.user.password, this.newPassword, this.repeatPassword); if (!result.valid) { this.s.notify(result.message); return; } if (this.s.databaseConnected() && !await this.s.persistPassword(this.currentPassword, this.newPassword)) { this.s.notify('MySQL rechazó el cambio de contraseña.'); return; } this.s.user.password = this.newPassword; this.profile.password = this.newPassword; this.s.save(); this.currentPassword = this.newPassword = this.repeatPassword = ''; this.s.notify('Contraseña actualizada.'); }
+  async changePassword() {
+    if (!this.s.user) return;
+    const result = ProfileRules.validatePasswordChange(this.currentPassword, this.newPassword, this.repeatPassword);
+    if (!result.valid) { this.s.notify(result.message); return; }
+    if (!await this.s.persistPassword(this.currentPassword, this.newPassword)) {
+      this.s.notify('No se pudo cambiar la contraseña. Comprueba la contraseña actual y la conexión.');
+      return;
+    }
+    this.currentPassword = this.newPassword = this.repeatPassword = '';
+    this.s.notify('Contraseña actualizada.');
+  }
   async photo(event: Event) { const file = (event.target as HTMLInputElement).files?.[0]; if (!file) return; if (!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size > 500000) { this.s.notify('Selecciona una imagen JPG, PNG o WebP menor a 500 KB.'); return; } const reader = new FileReader(); reader.onload = () => { this.profile.photo = String(reader.result); this.s.notify('Foto seleccionada. Guarda los cambios para conservarla.'); }; reader.readAsDataURL(file); }
   exportReport() { const rows = [['ID','Fecha','Donante','Albergue','Categoría','Cajas','Estado'], ...this.s.donations.map(d => [d.id,d.date,d.donorName,this.s.shelterName(d.shelter),d.category,String(d.quantity),d.status])]; const csv = rows.map(r => r.map(v => '"' + (/^[=+@-]/.test(v) ? "'" : '') + v.replace(/"/g,'""') + '"').join(',')).join('\r\n'); const url = URL.createObjectURL(new Blob(['\ufeff' + csv], {type:'text/csv;charset=utf-8'})); const a = document.createElement('a'); a.href = url; a.download = 'donaciones-calidad.csv'; a.click(); URL.revokeObjectURL(url); }
 }

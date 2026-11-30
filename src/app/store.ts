@@ -3,7 +3,7 @@ import { DatabaseApi, DatabaseApiError } from './database-api';
 import type { AdminAccountData, RegistrationData } from './business-rules';
 
 export type Role = 'donante' | 'albergue' | 'admin';
-export interface Account { id: string; role: Role; name: string; surname: string; email: string; phone: string; district: string; password: string; notifications: boolean[]; photo?: string | null }
+export interface Account { id: string; role: Role; name: string; surname: string; email: string; phone: string; district: string; notifications: boolean[]; photo?: string | null }
 export interface Donation { id: string; donor: string; donorName: string; shelter: string; category: string; description: string; quantity: number; condition: string; method: string; district: string; address: string; reference: string; time: string; date: string; status: 'Pendiente' | 'En tránsito' | 'Entregado' }
 export interface Need { id: string; shelter: string; description: string; category: string; active: boolean }
 export interface Shelter { id: string; name: string; district: string; status: 'Pendiente' | 'Aprobado' | 'Rechazado'; ruc?: string; address?: string; description?: string; image?: string | null; latitude?: number | null; longitude?: number | null }
@@ -14,11 +14,11 @@ export const ROLE_DEFINITIONS: Record<Role, { label: string; description: string
   admin: { label: 'Administrador', description: 'Responsable de supervisión.', permissions: ['Aprobar albergues', 'Asignar rutas', 'Consultar reportes globales'] },
 };
 export const ACCOUNTS: Account[] = [
-  { id: 'carlos', role: 'donante', name: 'Carlos', surname: 'Mendoza', email: 'donante@calidad.pe', phone: '987654321', district: 'Miraflores', password: '12345678', notifications: [true, true, false] },
-  { id: 'esperanza', role: 'albergue', name: 'Hogar de la Esperanza', surname: '', email: 'albergue@calidad.pe', phone: '987654322', district: 'San Juan de Lurigancho', password: '12345678', notifications: [true, true, false] },
-  { id: 'patitas', role: 'albergue', name: 'Patitas Felices', surname: '', email: 'patitas@calidad.pe', phone: '987654324', district: 'Villa El Salvador', password: '12345678', notifications: [true, true, false] },
-  { id: 'renacer', role: 'albergue', name: 'Renacer - Adulto Mayor', surname: '', email: 'renacer@calidad.pe', phone: '987654325', district: 'Comas', password: '12345678', notifications: [true, true, false] },
-  { id: 'admin', role: 'admin', name: 'María', surname: 'García', email: 'admin@calidad.pe', phone: '987654323', district: 'San Isidro', password: '12345678', notifications: [true, true, false] }
+  { id: 'carlos', role: 'donante', name: 'Carlos', surname: 'Mendoza', email: 'donante@calidad.pe', phone: '987654321', district: 'Miraflores', notifications: [true, true, false] },
+  { id: 'esperanza', role: 'albergue', name: 'Hogar de la Esperanza', surname: '', email: 'albergue@calidad.pe', phone: '987654322', district: 'San Juan de Lurigancho', notifications: [true, true, false] },
+  { id: 'patitas', role: 'albergue', name: 'Patitas Felices', surname: '', email: 'patitas@calidad.pe', phone: '987654324', district: 'Villa El Salvador', notifications: [true, true, false] },
+  { id: 'renacer', role: 'albergue', name: 'Renacer - Adulto Mayor', surname: '', email: 'renacer@calidad.pe', phone: '987654325', district: 'Comas', notifications: [true, true, false] },
+  { id: 'admin', role: 'admin', name: 'María', surname: 'García', email: 'admin@calidad.pe', phone: '987654323', district: 'San Isidro', notifications: [true, true, false] }
 ];
 export const blankDraft = () => ({ category: '', description: '', quantity: 1, condition: 'nuevo', method: 'dropoff', district: '', address: '', reference: '', time: '', shelter: 'esperanza' });
 const initialShelters: Shelter[] = [
@@ -54,9 +54,10 @@ export class Store {
   readonly message = signal('');
   readonly darkMode = signal(this.read<string>('theme', 'light') === 'dark');
   readonly databaseConnected = signal(false);
+  lastLoginFailure: 'credentials' | 'limit' | 'unavailable' | null = null;
   readonly ready: Promise<void>;
-  accounts = this.read<Account[]>('accounts', structuredClone(ACCOUNTS));
-  userId = this.read<string | null>('session', null);
+  accounts: Account[] = [];
+  userId: string | null = null;
   shelters = this.read<Shelter[]>('shelters', initialShelters);
   collectionPoints = this.read<MapLocation[]>('collectionPoints', COLLECTION_POINTS);
   donations = this.read<Donation[]>('donations', [
@@ -70,16 +71,6 @@ export class Store {
   messages = this.read<{name: string; email: string; subject: string; message: string; date: string}[]>('messages', []);
   draft = this.read('draft', blankDraft());
   constructor() {
-    // Migra únicamente la clave anterior de las cuentas de demostración ya guardadas.
-    // Las contraseñas que el usuario haya cambiado manualmente no se sobrescriben.
-    for (const account of this.accounts) {
-      if (ACCOUNTS.some(demo => demo.id === account.id) && account.password === 'Demo123!') {
-        account.password = '12345678';
-      }
-    }
-    for (const account of ACCOUNTS) {
-      if (!this.accounts.some(saved => saved.id === account.id)) this.accounts.push(structuredClone(account));
-    }
     this.save();
     this.applyTheme();
     this.ready = this.syncFromDatabase();
@@ -114,11 +105,11 @@ export class Store {
   shelterImage(id: string) { return this.shelters.find(item => item.id === id)?.image || initialShelters.find(item => item.id === id)?.image || '/assets/images/portada.jpg'; }
   collectionPoint(label: string) { return this.collectionPoints.find(point => point.label === label) ?? null; }
   async login(email: string, password: string) {
-    const databaseWasConnected = this.databaseConnected();
+    this.lastLoginFailure = null;
     try {
       const { account } = await this.api.login(email, password);
       const saved = this.accounts.find(item => item.id === account.id);
-      const complete = { ...account, password };
+      const complete = this.publicAccount(account);
       if (saved) Object.assign(saved, complete); else this.accounts.push(complete);
       this.userId = account.id;
       this.databaseConnected.set(true);
@@ -127,18 +118,21 @@ export class Store {
       return true;
     } catch (error) {
       this.databaseConnected.set(false);
-      if (error instanceof DatabaseApiError) { this.notify(error.message); return false; }
-      if (databaseWasConnected) return false;
+      if (error instanceof DatabaseApiError) {
+        this.lastLoginFailure = error.status === 401 ? 'credentials'
+          : error.code === 'LOGIN_LIMIT_REACHED' ? 'limit' : 'unavailable';
+        this.notify(error.message);
+        return false;
+      }
+      this.lastLoginFailure = 'unavailable';
+      this.notify('No se pudo conectar con el servidor seguro. Inténtalo nuevamente.');
+      return false;
     }
-    const account = this.accounts.find(a => a.email.toLowerCase() === email.trim().toLowerCase() && a.password === password);
-    if (!account) return false;
-    this.userId = account.id; this.save(); return true;
   }
   async register(registration: RegistrationData): Promise<{ ok: boolean; message: string }> {
-    const databaseWasConnected = this.databaseConnected();
     try {
       const result = await this.api.register(registration);
-      const account = { ...result.account, password: registration.password };
+      const account = this.publicAccount(result.account);
       const existing = this.accounts.find(item => item.id === account.id);
       if (existing) Object.assign(existing, account); else this.accounts.push(account);
       if (result.shelter && !this.shelters.some(item => item.id === result.shelter!.id)) this.shelters.push(result.shelter);
@@ -149,60 +143,37 @@ export class Store {
       return { ok: true, message: '' };
     } catch (error) {
       if (error instanceof DatabaseApiError) return { ok: false, message: error.message };
-      if (databaseWasConnected) return { ok: false, message: error instanceof Error ? error.message : 'No se pudo crear la cuenta.' };
+      return { ok: false, message: 'No se pudo crear la cuenta. Inicia el servidor HTTPS y verifica MySQL.' };
     }
-
-    const email = registration.email.trim().toLowerCase();
-    if (this.accounts.some(account => account.email.toLowerCase() === email)) return { ok: false, message: 'El correo ya pertenece a otra cuenta.' };
-    const id = `${registration.role === 'albergue' ? 'alb' : 'don'}_${Date.now().toString(36)}`;
-    const account: Account = {
-      id, role: registration.role, name: registration.name.trim(), surname: registration.surname.trim(),
-      email, phone: registration.phone.trim(), district: registration.district,
-      password: registration.password, notifications: [true, true, false],
-    };
-    this.accounts.push(account);
-    if (registration.role === 'albergue') {
-      this.shelters.push({ id, name: registration.shelterName.trim(), district: registration.district, status: 'Pendiente', ruc: registration.ruc.trim(), address: registration.address.trim(), description: registration.description.trim() });
-    }
-    this.userId = id;
-    this.save();
-    return { ok: true, message: '' };
   }
   async createAdmin(registration: AdminAccountData): Promise<{ ok: boolean; message: string }> {
     if (this.user?.role !== 'admin') return { ok: false, message: 'Solo un administrador puede crear otra cuenta administrativa.' };
     const email = registration.email.trim().toLowerCase();
     if (this.accounts.some(account => account.email.toLowerCase() === email)) return { ok: false, message: 'El correo ya pertenece a otra cuenta.' };
-    const databaseWasConnected = this.databaseConnected();
     try {
       const result = await this.api.createAdmin({ ...registration, email });
-      this.accounts.push({ ...result.account, password: registration.password });
+      this.accounts.push(this.publicAccount(result.account));
       this.databaseConnected.set(true);
       this.save();
       this.notify('Cuenta administrativa creada correctamente.');
       return { ok: true, message: '' };
     } catch (error) {
       if (error instanceof DatabaseApiError) return { ok: false, message: error.message };
-      if (databaseWasConnected) return { ok: false, message: 'No se pudo crear la cuenta en MySQL.' };
+      return { ok: false, message: 'No se pudo crear la cuenta en MySQL.' };
     }
-    this.accounts.push({
-      id: `adm_${Date.now().toString(36)}`, role: 'admin', name: registration.name.trim(), surname: registration.surname.trim(),
-      email, phone: registration.phone.trim(), district: registration.district, password: registration.password,
-      notifications: [true, true, false],
-    });
-    this.save();
-    this.notify('Cuenta administrativa creada correctamente.');
-    return { ok: true, message: '' };
   }
   async logout() {
-    const closeRemoteSession = this.databaseConnected();
+
     this.userId = null; this.draft = blankDraft(); this.save();
-    if (closeRemoteSession) await this.api.logout().catch(() => undefined);
+    await this.api.logout().catch(() => this.notify('No se pudo cerrar la sesión del servidor. Vuelve a intentarlo cuando se restablezca la conexión.'));
   }
   toggleTheme() { this.darkMode.update(value => !value); localStorage.setItem('calidad.v1.theme', JSON.stringify(this.darkMode() ? 'dark' : 'light')); this.applyTheme(); }
   private applyTheme() { document.documentElement.classList.toggle('dark', this.darkMode()); }
   save() {
     try {
-      for (const [key, value] of Object.entries({ accounts: this.accounts, session: this.userId, shelters: this.shelters, collectionPoints: this.collectionPoints, donations: this.donations, needs: this.needs, messages: this.messages, draft: this.draft })) localStorage.setItem('calidad.v1.' + key, JSON.stringify(value));
+      localStorage.removeItem('calidad.v1.accounts');
+      localStorage.removeItem('calidad.v1.session');
+      for (const [key, value] of Object.entries({ shelters: this.shelters, collectionPoints: this.collectionPoints, donations: this.donations, needs: this.needs, messages: this.messages, draft: this.draft })) localStorage.setItem('calidad.v1.' + key, JSON.stringify(value));
     } catch { this.message.set('No se pudo guardar en este navegador. Revisa el espacio disponible.'); }
   }
   private read<T>(key: string, fallback: T): T { try { const raw = localStorage.getItem('calidad.v1.' + key); return raw ? JSON.parse(raw) : fallback; } catch { return fallback; } }
@@ -210,14 +181,8 @@ export class Store {
   async syncFromDatabase() {
     try {
       const data = await this.api.bootstrap();
-      const localPasswords = new Map(this.accounts.map(account => [account.id, account.password]));
-      for (const account of data.accounts) {
-        const complete = { ...account, password: localPasswords.get(account.id) ?? '' };
-        const saved = this.accounts.find(item => item.id === account.id);
-        if (saved) Object.assign(saved, complete); else this.accounts.push(complete);
-      }
-      if (data.accounts.length === 1) this.userId = data.accounts[0].id;
-      else if (this.userId) this.userId = null;
+      this.accounts = data.accounts.map(account => this.publicAccount(account));
+      this.userId = this.accounts.length === 1 ? this.accounts[0].id : null;
       this.shelters = data.shelters;
       if (data.collectionPoints?.length) this.collectionPoints = data.collectionPoints;
       this.donations = data.donations;
@@ -226,10 +191,16 @@ export class Store {
       this.save();
     } catch {
       this.databaseConnected.set(false);
+      this.userId = null;
+      this.accounts = [];
     }
   }
+  private publicAccount(account: Account): Account {
+    const { id, role, name, surname, email, phone, district, notifications, photo } = account;
+    return { id, role, name, surname, email, phone, district, notifications, photo };
+  }
   private async remote(operation: () => Promise<unknown>): Promise<boolean> {
-    if (!this.databaseConnected()) return true;
+    if (!this.databaseConnected()) { this.notify('Conecta con el servidor para guardar los cambios.'); return false; }
     try {
       await operation();
       return true;

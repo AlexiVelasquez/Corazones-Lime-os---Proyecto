@@ -16,14 +16,40 @@ function start() {
   style.textContent = regularFont + boldFont + lexendRegular + lexendBold + styles;
   document.head.appendChild(style);
   initializeWidget();
-  connectAppearance(document.querySelector('accessibility-widget')).apply({
+  const widget = document.querySelector('accessibility-widget');
+  connectAppearance(widget).apply({
     color: '#006a3b',
-    position: 'bottom-left',
+    position: 'bottom-right',
     size: 'medium',
     shape: 'circle',
     label: 'Accesibilidad',
     showLabel: false,
   });
+  // Keep local positioning after the widget's managed appearance styles.
+  const layout = document.createElement('style');
+  layout.textContent = `
+    .accessibility-container {
+      left: auto !important;
+      right: var(--accessibility-edge, 24px) !important;
+      bottom: var(--accessibility-bottom, 24px) !important;
+    }
+    .accessibility-panel {
+      left: auto !important;
+      right: 0 !important;
+      bottom: 72px !important;
+      width: min(var(--a11y-panel-width, 600px), calc(100vw - 48px)) !important;
+      max-width: calc(100vw - 48px) !important;
+      max-height: calc(100dvh - var(--accessibility-bottom, 24px) - 88px) !important;
+      overflow-y: auto;
+    }
+    @media (max-width: 900px) {
+      .reader-dock {
+        bottom: calc(var(--accessibility-bottom, 96px) + 76px) !important;
+        max-height: calc(100dvh - var(--accessibility-bottom, 96px) - 92px);
+      }
+    }
+  `;
+  widget.shadowRoot.appendChild(layout);
 }
 
 if (document.readyState === 'loading') {

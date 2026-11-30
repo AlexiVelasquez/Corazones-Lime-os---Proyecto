@@ -87,15 +87,15 @@ describe('5. Pruebas del perfil del usuario', () => {
   });
 
   it('CP-UNIT-016 acepta un cambio de contraseña consistente', () => {
-    expect(ProfileRules.validatePasswordChange('Actual123', 'Actual123', 'Nueva123!', 'Nueva123!').valid).toBe(true);
+    expect(ProfileRules.validatePasswordChange('Actual123', 'Nueva123!', 'Nueva123!').valid).toBe(true);
   });
 
-  it('CP-UNIT-017 rechaza una contraseña actual incorrecta', () => {
-    expect(ProfileRules.validatePasswordChange('Incorrecta', 'Actual123', 'Nueva123!', 'Nueva123!').valid).toBe(false);
+  it('CP-UNIT-017 requiere ingresar la contraseña actual', () => {
+    expect(ProfileRules.validatePasswordChange('', 'Nueva123!', 'Nueva123!').valid).toBe(false);
   });
 
   it('CP-UNIT-018 rechaza contraseñas nuevas diferentes', () => {
-    expect(ProfileRules.validatePasswordChange('Actual123', 'Actual123', 'Nueva123!', 'Otra123!').valid).toBe(false);
+    expect(ProfileRules.validatePasswordChange('Actual123', 'Nueva123!', 'Otra123!').valid).toBe(false);
   });
 });
 

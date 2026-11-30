@@ -1,3 +1,3 @@
 @echo off
 cd /d "%~dp0"
-call "%~dp0portable\iniciar.bat"
+call "%~dp0INICIAR_HTTPS.bat"

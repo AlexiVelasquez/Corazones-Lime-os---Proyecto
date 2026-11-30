@@ -20,10 +20,13 @@ export class DatabaseApiError extends Error {
 
 @Injectable({ providedIn: 'root' })
 export class DatabaseApi {
-  private readonly endpoint = `${window.location.protocol}//${window.location.hostname || '127.0.0.1'}:8081/api.php`;
+  private readonly endpoint = '/api.php';
   private csrfToken = '';
 
   private async request<T>(action: string, data?: unknown, timeout = 5000, retryCsrf = true): Promise<T> {
+    if (window.location.protocol !== 'https:') {
+      throw new DatabaseApiError('Abre la aplicación con INICIAR_HTTPS.bat para usar una conexión segura.', 0, 'HTTPS_REQUIRED');
+    }
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeout);
     try {

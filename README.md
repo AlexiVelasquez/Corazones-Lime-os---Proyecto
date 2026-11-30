@@ -2,43 +2,43 @@
 
 Aplicación Angular que convierte las pantallas de referencia de Stitch en una experiencia funcional para donantes, albergues y administradores.
 
-## Ejecutar
+## Ejecutar con HTTPS
 
-```bash
-npm install
-npm start
-```
+1. Requiere Node.js, PHP con PDO MySQL y MySQL. No es necesario instalar Angular para usar la compilación portable.
+2. Ejecuta **ABRIR_PAGINA_HTTPS.bat**. En el primer arranque genera un certificado exclusivo para localhost y registra su confianza en el usuario actual de Windows. Si Windows muestra la confirmación para instalar ese certificado, comprueba que sea el de localhost generado por este proyecto. No omitas advertencias del navegador.
+3. El iniciador comprueba la página y la conexión de la API con MySQL antes de abrir **https://localhost:8443/ingresar**. El servidor queda en segundo plano y continúa aunque se cierre la ventana del iniciador. Si ya está iniciado, reutiliza el mismo proceso. **INICIAR_HTTPS.bat** también utiliza este flujo.
 
-Abre `http://localhost:4200/`.
+Si algo falla, la ventana muestra el error y permanece abierta. Los registros del servidor están en `tmp/https/servidor.log` y `tmp/https/servidor-error.log`. El iniciador no detiene programas ajenos que ocupen el puerto. Tras reiniciar Windows, vuelve a ejecutar el `.bat`.
 
-Incluye el widget **Incluweb** en modo local de demostración, accesible desde
-el botón verde de la esquina inferior izquierda. Funciona también en la versión
-portable, sin API de Incluweb. Consulta [la integración y actualización del
-widget](docs/INCLUWEB.md).
+La web y la API usan el mismo origen HTTPS; la API está en /api.php. PHP escucha únicamente en loopback, puerto 18081, detrás del servidor HTTPS. El proxy identifica sus peticiones con un secreto aleatorio por ejecución; un encabezado enviado por el cliente no basta para saltarse HTTPS.
 
-El servidor de desarrollo está configurado en `angular.json` con
-`host: 0.0.0.0` y `port: 4200`. Esto fuerza la escucha mediante IPv4 en todas
-las interfaces. Desde otra computadora o Kali se debe usar la IPv4 de Windows,
-por ejemplo `http://10.242.146.148:4200/`; `0.0.0.0` no se escribe en el
-navegador.
+El certificado y la clave privada quedan en tmp/https, excluido de Git. La clave está en un PFX cifrado y su contraseña se guarda protegida por Windows DPAPI para el usuario actual. El certificado vence en un año; no se debe copiar su clave a otros equipos. Para retirar la confianza, elimina de Certificados del usuario actual > Entidades de certificación raíz de confianza el certificado con la huella que muestra CONFIGURAR_HTTPS.bat.
 
-## Ejecutar sin instalar Angular ni usar internet
+Los iniciadores anteriores también conducen al acceso HTTPS. Las cuentas requieren el backend: ya no existe inicio de sesión ni registro local si MySQL está desconectado. El iniciador usa XAMPP/PHP de PATH, o el PHP y MySQL de demostración preparados en tmp/zap-lab. No descarga ni importa bases de datos. Los mapas requieren internet.
 
-El repositorio incluye una versión compilada en `portable/`. En cualquier
-computadora Windows:
+### Compartir el proyecto con compañeros
 
-1. Descarga o copia el repositorio.
-2. Abre la carpeta `portable`.
-3. Haz doble clic en `iniciar.bat`.
+Para ejecutar una copia local en cada computadora Windows:
 
-El sistema abrirá `http://127.0.0.1:8080/` y funcionará sin Angular CLI,
-Node.js ni `npm install`. Las funciones locales siguen disponibles sin
-internet; los mapas de Google requieren conexión para cargar la cartografía.
-Debe copiarse la carpeta `portable` completa; no se debe abrir
-`app/index.html` directamente.
+1. Clonar el repositorio completo, incluyendo `portable/app`, `tools` y `backend`.
+2. Instalar Node.js y PHP con PDO MySQL (por ejemplo, mediante XAMPP), e iniciar MySQL. Con XAMPP no hace falta iniciar Apache: este proyecto levanta su propio servidor PHP.
+3. En una base de desarrollo nueva, importar `database/corazones_limenos.sql`. **Ese archivo elimina y recrea las tablas: no importarlo sobre una base con datos que se quieran conservar.** Para bases existentes, revisar las migraciones necesarias por separado.
+4. Copiar `backend/config.local.php.example` como `backend/config.local.php` y ajustar los datos de conexión a su MySQL. Ese archivo no se sube a Git.
+5. Ejecutar `ABRIR_PAGINA_HTTPS.bat` con su usuario habitual de Windows. Cada usuario/equipo genera y confía en su propio certificado de localhost.
 
-También se puede ejecutar `INICIAR_SIN_INSTALAR.bat`, ubicado en la raíz del
-repositorio. No ejecutes `npm ci` en una computadora sin internet.
+No compartir `tmp/https`, archivos PFX ni claves privadas. La contraseña del PFX está protegida por Windows para el usuario y equipo que la generaron. La carpeta `tmp` está excluida de Git. Subir el repositorio no comparte la base de datos ni instala certificados en otras computadoras.
+
+`localhost` siempre significa la computadora de quien abre la URL. Este iniciador escucha solo en esa computadora; no sirve para que otros accedan a tu equipo por IP. Para que todos usen la misma instancia y los mismos datos, se necesita desplegar frontend, backend PHP y MySQL con HTTPS público. En ese caso los usuarios acceden mediante un enlace y no instalan el certificado local.
+
+### Limpiar las credenciales del origen HTTP anterior
+
+Cierra el servidor HTTP antiguo antes de iniciar HTTPS. Abre una vez http://127.0.0.1:8080/ y, si lo utilizabas, http://localhost:8080/ en cada navegador/perfil: la página de transición borra calidad.v1.accounts y calidad.v1.session de ese origen y abre HTTPS. Las entradas antiguas de http://localhost:4200 se eliminan al cargar el frontend actualizado allí. HTTPS no puede borrar el almacenamiento de otro origen por las reglas del navegador.
+
+### Desarrollo
+
+npm start sirve una vista previa HTTP en el puerto 4200; el cliente bloquea el envío de credenciales desde HTTP. Para probar autenticación, ejecuta npm run build:portable y usa el iniciador HTTPS.
+
+Incluweb está disponible en la esquina inferior derecha.
 
 ### Error `EBADENGINE` o `Exit handler never called`
 
@@ -102,10 +102,7 @@ La matriz completa de permisos y el flujo de aprobación se encuentran en
 - Mapas reales por albergue, sede y punto de recojo, con accesos directos para
   abrir la ubicación o calcular la ruta en Google Maps.
 
-Al ejecutar la versión portable sin MySQL, los datos de demostración se
-guardan en `localStorage`. Con `INICIAR_CON_BASE_DE_DATOS.bat` o
-`INICIAR_PARA_ZAP.bat`, la aplicación utiliza la API PHP y MySQL. No se envían
-correos reales.
+Las preferencias y borradores pueden guardarse localmente. Las contraseñas y la identidad de sesión no se guardan en localStorage. La sesión procede de una cookie Secure, HttpOnly y SameSite=Strict del backend. No se envían correos reales.
 
 ## Pruebas unitarias
 
@@ -139,38 +136,13 @@ datos completos de demostración.
    ahí tus credenciales.
 5. Ejecuta `INICIAR_CON_BASE_DE_DATOS.bat`.
 
-La aplicación se abre en `http://127.0.0.1:8080/` y la API PHP en
-`http://127.0.0.1:8081/api.php`. Cuando la conexión está activa aparece el
-indicador **MySQL conectado**. Si MySQL está apagado, el frontend conserva el
-modo local para que la demostración siga funcionando.
+La aplicación y la API se abren en https://localhost:8443. Si MySQL está apagado, el acceso y las escrituras se rechazan; no se simula un inicio de sesión local.
 
 Las instrucciones detalladas están en `database/IMPORTAR_EN_WORKBENCH.md`.
 
-## OWASP ZAP en Windows y Kali Linux
+## OWASP ZAP
 
-### Práctica de inicio de sesión en Windows
-
-La [guía de ZAP para Windows](docs/PRACTICA-ZAP-WINDOWS-LOGIN.md) incluye los
-pasos, el informe y las evidencias reales del transporte HTTP de la contraseña
-y del límite de intentos con Fuzzer. El bloqueo aparece en el intento total 9,
-pero una sesión nueva permite volver a intentar con la misma cuenta.
-
-En el equipo donde se preparó el laboratorio, ejecuta
-[`INICIAR_LABORATORIO_ZAP.bat`](INICIAR_LABORATORIO_ZAP.bat). Utiliza el PHP
-portable y la base de demostración existentes en `tmp/zap-lab/`, MySQL aislado
-en `127.0.0.1:13306`, frontend en 8080 y API en 8081. Configura el proxy de ZAP
-en **8090**. Conserva `tmp/zap-lab/`: está excluido de Git y el iniciador no
-descarga dependencias ni crea o importa bases de datos.
-
-### Kali Linux en VirtualBox
-
-Para exponer la aplicación únicamente durante la práctica de seguridad,
-inicia MySQL y ejecuta `INICIAR_PARA_ZAP.bat`. Con el adaptador de Kali en modo
-NAT, abre `http://10.0.2.2:8080/` desde Kali y usa esa misma dirección como
-objetivo en ZAP. La guía completa está en `docs/OWASP-ZAP-KALI.md`.
-
-La presentación [`Analisis_OWASP_ZAP_Corazones_Limenos.pptx`](docs/Analisis_OWASP_ZAP_Corazones_Limenos.pptx)
-explica las alertas, los códigos OWASP/WSTG/CWE/WASC y el plan de remediación.
+Los iniciadores ZAP ahora abren la misma versión HTTPS local. Las evidencias HTTP antiguas corresponden a la versión anterior. El acceso desde Kali/otra máquina requiere configurar un nombre de servidor, un certificado válido para ese nombre y la exposición de red de forma explícita; el iniciador local no escucha en todas las interfaces. Un proxy de inspección autorizado puede ver el contenido si su certificado está confiado en el navegador: eso no equivale a capturar TLS pasivamente.
 
 ## Seguridad y permisos
 

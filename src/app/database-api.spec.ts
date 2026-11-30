@@ -5,7 +5,16 @@ function response(ok: boolean, status: number, body: unknown) {
 }
 
 describe('10. Sesión y protección CSRF del cliente', () => {
+  beforeEach(() => vi.stubGlobal('window', { location: { protocol: 'https:' } }));
   afterEach(() => vi.unstubAllGlobals());
+
+  it('no transmite credenciales desde HTTP', async () => {
+    vi.stubGlobal('window', { location: { protocol: 'http:' } });
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(new DatabaseApi().login('prueba@example.com', 'Secreto123!')).rejects.toMatchObject({ code: 'HTTPS_REQUIRED' });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 
   it('CP-UNIT-043 renueva el token CSRF expirado y reintenta una sola vez', async () => {
     const fetchMock = vi.fn()
@@ -17,6 +26,7 @@ describe('10. Sesión y protección CSRF del cliente', () => {
     await new DatabaseApi().login('donante@calidad.pe', '12345678');
 
     expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock.mock.calls[0][0]).toBe('/api.php?action=login');
     expect(fetchMock.mock.calls[1][0]).toContain('action=bootstrap');
     expect(fetchMock.mock.calls[2][1].headers['X-CSRF-Token']).toBe('token-renovado');
   });

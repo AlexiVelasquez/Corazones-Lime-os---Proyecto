@@ -1,11 +1,16 @@
 param(
-    [switch]$NoBrowser
+    [switch]$NoBrowser,
+    [switch]$DatabaseOnly
 )
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2.0
 
 $projectRoot = [IO.Path]::GetFullPath((Split-Path -Parent $PSScriptRoot))
+if (-not $DatabaseOnly) {
+    & (Join-Path $PSScriptRoot 'iniciar-https.ps1') -NoBrowser:$NoBrowser
+    exit
+}
 $labRoot = Join-Path $projectRoot 'tmp\zap-lab'
 $dataRoot = Join-Path $labRoot 'mysql-data'
 $phpPath = Join-Path $labRoot 'php\php.exe'
@@ -51,7 +56,7 @@ function Assert-KnownListener([int]$Port, [string]$Executable, [string]$Required
     return [int]$owners[0]
 }
 
-function Wait-LocalPort([int]$Port, [Diagnostics.Process]$StartedProcess, [int]$Seconds = 30) {
+function Wait-LocalPort([int]$Port, [Diagnostics.Process]$StartedProcess, [int]$Seconds = 120) {
     $deadline = [DateTime]::UtcNow.AddSeconds($Seconds)
     do {
         if (Test-LocalPort $Port) { return }
@@ -148,11 +153,11 @@ try {
     $apiProcessId = 0
     $frontendProcessId = 0
     if (Test-LocalPort 13306) { $mysqlProcessId = Assert-KnownListener 13306 $mysqlServer $dataRoot }
-    if (Test-LocalPort 8081) {
+    if (-not $DatabaseOnly -and (Test-LocalPort 8081)) {
         $apiProcessId = Assert-KnownListener 8081 $phpPath $backendRoot
         Assert-LabApiInstance $apiProcessId
     }
-    if (Test-LocalPort 8080) { $frontendProcessId = Assert-KnownListener 8080 $powershellPath $frontendScript }
+    if (-not $DatabaseOnly -and (Test-LocalPort 8080)) { $frontendProcessId = Assert-KnownListener 8080 $powershellPath $frontendScript }
 
     if ($mysqlProcessId -eq 0) {
         $mysqlArguments = @('--no-defaults', ('--basedir=' + (Quote-Argument $mysqlBase)), ('--datadir=' + (Quote-Argument $dataRoot)), '--bind-address=127.0.0.1', '--port=13306', '--mysqlx=0', ('--pid-file=' + (Quote-Argument (Join-Path $labRoot 'mysql-server.pid'))), ('--log-error=' + (Quote-Argument (Join-Path $labRoot 'mysql.err.log'))))
@@ -164,6 +169,8 @@ try {
     }
     Assert-LabDatabase
     Save-LabPid 'mysql-process.pid' $mysqlProcessId
+
+    if ($DatabaseOnly) { Write-Host 'MySQL de demostracion listo en 127.0.0.1:13306.'; return }
 
     if ($apiProcessId -eq 0) {
         $startedApi = Start-LabApi

@@ -1,26 +1,25 @@
-CORAZONES LIMEÑOS - VERSIÓN PORTABLE
-====================================
+CORAZONES LIMEÑOS - COMPILACIÓN PORTABLE CON HTTPS
 
-Esta carpeta permite presentar el sistema en una computadora Windows sin
-instalar Angular CLI, Node.js ni paquetes de internet.
+Copia el repositorio completo: portable, tools y backend trabajan juntos.
+Requiere Node.js, PHP con PDO MySQL y MySQL. No requiere Angular CLI ni npm install.
 
-El sistema local puede abrirse sin internet. Los mapas de Google y los enlaces
-para calcular rutas sí necesitan conexión a internet.
+1. Prepara MySQL y backend/config.local.php siguiendo README.md.
+2. Ejecuta ABRIR_PAGINA_HTTPS.bat desde la raíz (también sirve portable/iniciar.bat).
+3. El primer arranque genera y registra el certificado de localhost para tu usuario.
+4. Tras comprobar HTTPS, PHP y MySQL, abre https://localhost:8443/ingresar.
+5. El servidor queda en segundo plano; cerrar la ventana no lo detiene.
+   Ejecutar el iniciador otra vez reutiliza el mismo servidor.
+   Tras reiniciar Windows, vuelve a ejecutar el iniciador.
 
-INSTRUCCIONES
+Si hay un error, la ventana permanece abierta. Revisa los registros
+tmp/https/servidor.log y tmp/https/servidor-error.log.
 
-1. Copia la carpeta "portable" completa a la computadora.
-2. Haz doble clic en "iniciar.bat".
-3. El navegador abrirá http://127.0.0.1:8080/ automáticamente.
-4. Para detener el sistema, presiona Ctrl+C o cierra la ventana negra.
+El certificado es exclusivo de localhost. No copies tmp/https a otro equipo.
+La contraseña de la base se configura en backend/config.local.php (excluido de Git).
+Las cuentas se validan en PHP/MySQL; no existe autenticación sin backend.
+Las contraseñas existentes no se cambian al actualizar esta aplicación.
 
-Si Windows pregunta con qué programa abrir el archivo, ejecuta iniciar.bat,
-no abras app\index.html directamente.
-
-CUENTAS DE DEMOSTRACIÓN
-
-Donante:       donante@calidad.pe / 12345678
-Albergue 1:    albergue@calidad.pe / 12345678
-Albergue 2:    patitas@calidad.pe / 12345678
-Albergue 3:    renacer@calidad.pe / 12345678
-Administrador: admin@calidad.pe / 12345678
+Para borrar credenciales antiguas de HTTP, cierra el servidor HTTP anterior y
+abre una vez http://127.0.0.1:8080/ y http://localhost:8080/ en los perfiles donde
+usabas la aplicación. La página de transición limpia esos datos y abre HTTPS.
+Consulta README.md para desarrollo y pruebas.

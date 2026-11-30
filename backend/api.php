@@ -3,11 +3,25 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/config.php';
 
+$directHttps = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+$proxyToken = getenv('CORAZONES_PROXY_TOKEN') ?: '';
+$trustedProxy = in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true)
+    && $proxyToken !== ''
+    && hash_equals($proxyToken, $_SERVER['HTTP_X_CORAZONES_PROXY'] ?? '')
+    && ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
+if (!$directHttps && !$trustedProxy) {
+    http_response_code(403);
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    echo json_encode(['error' => 'Se requiere una conexión HTTPS.', 'code' => 'HTTPS_REQUIRED']);
+    exit;
+}
+
 session_name('corazones_session');
 session_set_cookie_params([
     'lifetime' => 0,
     'path' => '/',
-    'secure' => (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off'),
+    'secure' => true,
     'httponly' => true,
     'samesite' => 'Strict',
 ]);
@@ -21,13 +35,12 @@ header('X-Frame-Options: DENY');
 header('Referrer-Policy: no-referrer');
 header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
 $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
-$allowedOrigins = ['http://127.0.0.1:8080', 'http://localhost:8080', 'http://localhost:4200', 'http://127.0.0.1:4200'];
+$allowedOrigins = [];
 $originParts = $origin !== '' ? parse_url($origin) : false;
 $requestHost = parse_url('http://' . ($_SERVER['HTTP_HOST'] ?? 'localhost'), PHP_URL_HOST);
 $sameHostOrigin = is_array($originParts)
-    && in_array($originParts['scheme'] ?? '', ['http', 'https'], true)
-    && in_array((int) ($originParts['port'] ?? 0), [4200, 8080], true)
-    && strtolower((string) ($originParts['host'] ?? '')) === strtolower((string) $requestHost);
+    && ($originParts['scheme'] ?? '') === 'https'
+    && strtolower($origin) === 'https://' . strtolower($_SERVER['HTTP_HOST'] ?? '');
 $originAllowed = $origin === '' || in_array($origin, $allowedOrigins, true) || $sameHostOrigin;
 if ($origin !== '' && $originAllowed) {
     header("Access-Control-Allow-Origin: {$origin}");
@@ -140,7 +153,10 @@ function supports_modern_passwords(PDO $db): bool
 
 function password_for_storage(PDO $db, string $password): string
 {
-    return supports_modern_passwords($db) ? password_hash($password, PASSWORD_DEFAULT) : hash('sha256', $password);
+    if (!supports_modern_passwords($db)) {
+        throw new RuntimeException('Actualiza usuarios.clave_hash a VARCHAR(255) antes de guardar contraseñas.');
+    }
+    return password_hash($password, PASSWORD_DEFAULT);
 }
 
 function require_fields(array $data, array $fields): void
@@ -162,7 +178,6 @@ function account_row(array $row): array
         'email' => $row['correo'],
         'phone' => $row['telefono'],
         'district' => $row['distrito'],
-        'password' => '',
         'photo' => $row['foto'],
         'notifications' => [
             (bool) $row['notificar_impacto'],

@@ -150,8 +150,8 @@ export class ProfileRules {
     return /^\+?[\d\s]{9,15}$/.test(phone.trim());
   }
 
-  static validatePasswordChange(current: string, stored: string, next: string, repeat: string): ValidationResult {
-    if (current !== stored) return invalid('La contraseña actual no es correcta.');
+  static validatePasswordChange(current: string, next: string, repeat: string): ValidationResult {
+    if (!current) return invalid('Ingresa tu contraseña actual.');
     if (next.length < 8 || !/[a-z]/.test(next) || !/[A-Z]/.test(next) || !/\d/.test(next)) {
       return invalid('La nueva contraseña debe tener 8 caracteres, mayúscula, minúscula y número.');
     }
