@@ -43,6 +43,7 @@ if [ "${DB_AUTO_INIT:-1}" = "1" ]; then
   fi
 
   users_table="$(MYSQL_PWD="$DB_PASSWORD" mysql \
+    --default-character-set=utf8mb4 \
     --host="$DB_HOST" --port="$DB_PORT" --user="$DB_USER" "$DB_NAME" \
     --batch --skip-column-names \
     --execute="SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'usuarios';")"
@@ -52,6 +53,7 @@ if [ "${DB_AUTO_INIT:-1}" = "1" ]; then
     awk 'BEGIN { copy = 0 } /^SET FOREIGN_KEY_CHECKS = 0;/ { copy = 1 } copy { print }' \
       /opt/corazones/database/corazones_limenos.sql \
       | MYSQL_PWD="$DB_PASSWORD" mysql \
+          --default-character-set=utf8mb4 \
           --host="$DB_HOST" --port="$DB_PORT" --user="$DB_USER" "$DB_NAME"
     echo "Esquema inicial importado correctamente."
   else
@@ -60,8 +62,15 @@ if [ "${DB_AUTO_INIT:-1}" = "1" ]; then
 
   echo "Aplicando migraciones de seguridad idempotentes..."
   MYSQL_PWD="$DB_PASSWORD" mysql \
+    --default-character-set=utf8mb4 \
     --host="$DB_HOST" --port="$DB_PORT" --user="$DB_USER" "$DB_NAME" \
     < /opt/corazones/database/migrations/005_persistent_authentication.sql
+
+  echo "Corrigiendo la codificación de textos heredados..."
+  MYSQL_PWD="$DB_PASSWORD" mysql \
+    --default-character-set=utf8mb4 \
+    --host="$DB_HOST" --port="$DB_PORT" --user="$DB_USER" "$DB_NAME" \
+    < /opt/corazones/database/migrations/006_repair_utf8_text.sql
 fi
 
 exec "$@"

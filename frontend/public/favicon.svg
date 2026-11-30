@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Corazones Limeños">
+  <rect width="64" height="64" rx="16" fill="#e8f6ed"/>
+  <path fill="#08783f" d="M32 53C20.4 45.5 10 37.7 10 25.1 10 17.2 15.4 12 22.5 12c4.1 0 7.5 2 9.5 5.1C34 14 37.4 12 41.5 12 48.6 12 54 17.2 54 25.1 54 37.7 43.6 45.5 32 53Z"/>
+  <path fill="#ffffff" d="M29.8 39.5v-8.1h-7.9v-5.2h7.9v-7.9h5.1v7.9h7.9v5.2h-7.9v8.1h-5.1Z"/>
+</svg>
