@@ -99,4 +99,16 @@ html.dark .login-attempts.has-failures strong{color:#ffe38c}
 html.dark .login-attempts .used{background:#e6bd54}
 html.dark .login-attempts.is-locked strong{color:#ffc1bb}
 html.dark .login-attempts.is-locked .used{background:#ffc1bb}
+
+/* Mantiene separados los controles flotantes y la navegación móvil. */
+:root{--accessibility-edge:calc(24px + env(safe-area-inset-right, 0px));--accessibility-bottom:calc(24px + env(safe-area-inset-bottom, 0px))}
+app-root{padding-bottom:calc(106px + env(safe-area-inset-bottom, 0px))}
+html{scroll-padding-bottom:106px}
+.theme-toggle{right:calc(var(--accessibility-edge) + 74px);bottom:calc(var(--accessibility-bottom) + 5px)}
+.toast{right:var(--accessibility-edge);bottom:calc(var(--accessibility-bottom) + 76px)}
+@media(max-width:900px){
+  :root{--accessibility-bottom:calc(96px + env(safe-area-inset-bottom, 0px))}
+  html{scroll-padding-bottom:178px}
+  .toast{left:16px;right:16px}
+}
 .login-limit{display:flex;align-items:flex-start;gap:13px;margin-top:20px;padding:16px;border:1px solid #e6bd54;border-radius:14px;background:#fff7dd}.login-limit>span{width:30px;height:30px;flex:0 0 30px;display:grid;place-items:center;border-radius:50%;background:#704f00;color:#fff;font-weight:900}.login-limit>div{flex:1}.login-limit b{color:#5d4200}.login-limit p{margin:3px 0 13px;color:#704f00;font-size:.85rem}.login-limit .btn{color:#fff}html.dark .login-limit{background:#392f15;border-color:#7e6424}html.dark .login-limit b,html.dark .login-limit p{color:#ffe38c}
